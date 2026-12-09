@@ -2,23 +2,15 @@
 
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import {
   Plus,
   Search,
   Edit2,
   Trash2,
-  MoreVertical,
   Briefcase,
-  Layers,
-  Calendar,
-  Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Modal } from "@/components/ui/Modal";
+import { ProjectFormModal } from "@/components/modals/ProjectFormModal";
 import { projectService, Project } from "@/services/api/project.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePagePermissions } from "@/hooks/usePagePermissions";
@@ -31,13 +23,6 @@ const getErrorMessage = (err: any) => {
     }
     return err.response?.data?.message || err.message || "An unexpected error occurred. Please try again.";
 };
-
-const projectSchema = z.object({
-  projectName: z.string().min(2, "Project name is required."),
-  projectColor: z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Please select a valid color."),
-});
-
-type ProjectFormValues = z.infer<typeof projectSchema>;
 
 export default function ProjectMasterPage() {
   const queryClient = useQueryClient();
@@ -57,43 +42,11 @@ export default function ProjectMasterPage() {
     select: (res) => res.data || [],
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<ProjectFormValues>({
-    resolver: zodResolver(projectSchema),
-    defaultValues: {
-      projectColor: "#3B82F6"
-    }
-  });
-
-  const selectedColor = watch("projectColor");
-
-  const mutation = useMutation({
-    mutationFn: (data: Partial<Project>) =>
-      editingProject
-        ? projectService.update({ ...editingProject, ...data })
-        : projectService.save({ ...data, companyId }),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["projects", companyId] });
-      setIsModalOpen(false);
-      reset();
-      setEditingProject(null);
-      toast.success(res.message || (editingProject ? "Project updated successfully." : "Project created successfully."));
-    },
-    onError: (err: any) => {
-        toast.error(getErrorMessage(err));
-    }
-  });
-
   const deleteMutation = useMutation({
     mutationFn: (id: number) => projectService.delete(id),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["projects", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["projectsList", companyId] });
       toast.success(res.message || "Project deleted successfully.");
     },
     onError: (err: any) => {
@@ -103,19 +56,11 @@ export default function ProjectMasterPage() {
 
   const handleEdit = (project: Project) => {
     setEditingProject(project);
-    reset({
-      projectName: project.projectName,
-      projectColor: project.projectColor || "#3B82F6"
-    });
     setIsModalOpen(true);
   };
 
   const handleOpenAdd = () => {
     setEditingProject(null);
-    reset({
-      projectName: "",
-      projectColor: "#3B82F6"
-    });
     setIsModalOpen(true);
   };
 
@@ -205,58 +150,15 @@ export default function ProjectMasterPage() {
       )}
 
       {/* Project Modal */}
-      <Modal
+      <ProjectFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingProject ? "Update Project" : "Create New Project"}
-        size="lg"
-        footer={(
-          <>
-            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="project-form" isLoading={mutation.isPending}>
-              {editingProject ? "Update Project" : "Create Project"}
-            </Button>
-          </>
-        )}
-      >
-        <form 
-          id="project-form"
-          onSubmit={handleSubmit((data) => mutation.mutate(data))} 
-          className="space-y-6"
-        >
-          <Input
-            {...register("projectName")}
-            label="Project Name"
-            placeholder="e.g., Marketing Campaign 2026"
-            error={errors.projectName?.message}
-            icon={<Briefcase className="w-4 h-4" />}
-            required
-            autoFocus
-          />
-
-          <div className="space-y-3">
-            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">
-              Project Color Theme
-            </label>
-            <div className="flex items-center gap-4 bg-gray-50 border border-gray-100 p-4 rounded-xl">
-              <div className="relative w-12 h-12 rounded-lg overflow-hidden border-4 border-white shadow-sm">
-                <input
-                  type="color"
-                  {...register("projectColor")}
-                  className="absolute inset-0 w-[200%] h-[200%] -translate-x-1/4 -translate-y-1/4 cursor-pointer"
-                />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-bold text-gray-700 font-mono tracking-wider">{selectedColor?.toUpperCase()}</span>
-                <span className="text-[10px] text-gray-400 font-medium">Click square to customize project branding</span>
-              </div>
-            </div>
-            {errors.projectColor && <p className="text-xs text-red-500 mt-1">{errors.projectColor.message}</p>}
-          </div>
-        </form>
-      </Modal>
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingProject(null);
+        }}
+        companyId={companyId}
+        editingProject={editingProject}
+      />
     </div>
   );
 }

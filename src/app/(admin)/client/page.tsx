@@ -2,9 +2,6 @@
 
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import {
   Plus,
   Search,
@@ -12,11 +9,9 @@ import {
   Trash2,
   UserCircle2,
   Fingerprint,
-  Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Modal } from "@/components/ui/Modal";
+import { ClientFormModal } from "@/components/modals/ClientFormModal";
 import { clientService, Client } from "@/services/api/client.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePagePermissions } from "@/hooks/usePagePermissions";
@@ -29,13 +24,6 @@ const getErrorMessage = (err: any) => {
   }
   return err.response?.data?.message || err.message || "An unexpected error occurred. Please try again.";
 };
-
-const clientSchema = z.object({
-  clientName: z.string().min(1, "Client name is required."),
-  clientShortCode: z.string().min(1, "Client short code is required."),
-});
-
-type ClientFormValues = z.infer<typeof clientSchema>;
 
 export default function ClientMasterPage() {
   const queryClient = useQueryClient();
@@ -55,32 +43,6 @@ export default function ClientMasterPage() {
     select: (res) => res.data || [],
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ClientFormValues>({
-    resolver: zodResolver(clientSchema),
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: Partial<Client>) =>
-      editingClient
-        ? clientService.update({ ...editingClient, ...data })
-        : clientService.save({ ...data, companyId }),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["clients", companyId] });
-      setIsModalOpen(false);
-      reset();
-      setEditingClient(null);
-      toast.success(res.message || (editingClient ? "Client updated successfully." : "Client created successfully."));
-    },
-    onError: (err: any) => {
-      toast.error(getErrorMessage(err));
-    }
-  });
-
   const deleteMutation = useMutation({
     mutationFn: (id: number) => clientService.delete(id),
     onSuccess: (res) => {
@@ -94,19 +56,11 @@ export default function ClientMasterPage() {
 
   const handleEdit = (client: Client) => {
     setEditingClient(client);
-    reset({
-      clientName: client.clientName,
-      clientShortCode: client.clientShortCode || ""
-    });
     setIsModalOpen(true);
   };
 
   const handleOpenAdd = () => {
     setEditingClient(null);
-    reset({
-      clientName: "",
-      clientShortCode: ""
-    });
     setIsModalOpen(true);
   };
 
@@ -199,40 +153,15 @@ export default function ClientMasterPage() {
         </div>
       )}
 
-      <Modal
+      <ClientFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingClient ? "Update Client" : "Register New Client"}
-        size="lg"
-      >
-        <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="space-y-6">
-          <Input
-            {...register("clientName")}
-            label="Client Name"
-            placeholder="e.g., Acme Corporation"
-            error={errors.clientName?.message}
-            icon={<UserCircle2 className="w-4 h-4" />}
-            required
-            autoFocus
-          />
-
-          <Input
-            {...register("clientShortCode")}
-            label="Client Short Code"
-            placeholder="e.g., ACME"
-            error={errors.clientShortCode?.message}
-            icon={<Fingerprint className="w-4 h-4" />}
-            required
-          />
-
-          <div className="pt-6 flex items-center justify-end gap-3 border-t border-gray-50">
-            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)} className="px-6">Cancel</Button>
-            <Button type="submit" isLoading={mutation.isPending} className="px-8 shadow-lg">
-              {editingClient ? "Update Client" : "Register Client"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingClient(null);
+        }}
+        companyId={companyId}
+        editingClient={editingClient}
+      />
     </div>
   );
 }

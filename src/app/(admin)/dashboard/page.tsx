@@ -25,6 +25,7 @@ import Link from "next/link";
 import { MenuItem } from "@/types/api.types";
 import { Modal } from "@/components/ui/Modal";
 import { Table } from "@/components/ui/Table";
+import { Select } from "@/components/ui/Select";
 
 const MONTHS = [
   { value: 1, label: "January" },
@@ -219,32 +220,30 @@ export default function DashboardPage() {
           Filter by period
         </div>
 
-        <div className="relative">
-          <select
+        <div className="min-w-[155px]">
+          <Select
             id="dashboard-month-select"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="appearance-none pl-4 pr-10 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 shadow-sm hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all cursor-pointer"
+            value={String(selectedMonth)}
+            onValueChange={(val) => setSelectedMonth(Number(val))}
+            className="rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 shadow-sm hover:border-primary py-2.5"
           >
             {MONTHS.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
+              <option key={m.value} value={String(m.value)}>{m.label}</option>
             ))}
-          </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          </Select>
         </div>
 
-        <div className="relative">
-          <select
+        <div className="min-w-[115px]">
+          <Select
             id="dashboard-year-select"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="appearance-none pl-4 pr-10 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 shadow-sm hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all cursor-pointer"
+            value={String(selectedYear)}
+            onValueChange={(val) => setSelectedYear(Number(val))}
+            className="rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 shadow-sm hover:border-primary py-2.5"
           >
             {YEARS.map((y) => (
-              <option key={y} value={y}>{y}</option>
+              <option key={y} value={String(y)}>{y}</option>
             ))}
-          </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          </Select>
         </div>
 
         {/* Selected period badge */}

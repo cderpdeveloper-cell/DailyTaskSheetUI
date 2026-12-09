@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Table } from "@/components/ui/Table";
+import { Select } from "@/components/ui/Select";
 import { employeeService, Employee } from "@/services/api/employee.service";
 import { masterService } from "@/services/api/master.service";
 import { roleService, Role } from "@/services/api/role.service";
@@ -313,18 +314,18 @@ export default function EmployeeMasterPage() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-xl border border-gray-100 hover:shadow-sm transition-all focus-within:ring-2 focus-within:ring-primary/20">
-          <Filter className="w-3.5 h-3.5 text-gray-400" />
-          <select 
-              className="bg-transparent border-none text-xs font-bold text-gray-500 cursor-pointer outline-none py-1.5"
-              value={filterRole}
-              onChange={(e) => setFilterRole(Number(e.target.value))}
+        <div className="min-w-[180px]">
+          <Select
+            icon={<Filter className="w-3.5 h-3.5 text-gray-400" />}
+            value={String(filterRole)}
+            onValueChange={(val) => setFilterRole(Number(val))}
+            className="bg-gray-50 border-gray-100 rounded-xl py-2.5 text-xs font-bold text-gray-600"
           >
-              <option value={0}>All Roles</option>
-              {roles.map((r: Role) => (
-                  <option key={r.roleMasterId} value={r.roleMasterId}>{r.roleName}</option>
-              ))}
-          </select>
+            <option value="0">All Roles</option>
+            {roles.map((r: Role) => (
+              <option key={r.roleMasterId} value={String(r.roleMasterId)}>{r.roleName}</option>
+            ))}
+          </Select>
         </div>
       </div>
 
@@ -414,28 +415,24 @@ export default function EmployeeMasterPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 items-end">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Access Role</label>
-                <div className="relative flex items-center group">
-                    <Shield className="absolute left-3 w-4 h-4 text-gray-400" />
-                    <select 
-                        {...register("roleMasterId")}
-                        className="w-full px-4 pl-10 py-[11px] bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-sm"
-                    >
-                        {roles.map((r: Role) => <option key={r.roleMasterId} value={r.roleMasterId}>{r.roleName}</option>)}
-                    </select>
-                </div>
+                <Select
+                  {...register("roleMasterId")}
+                  icon={<Shield className="w-4 h-4 text-gray-400" />}
+                  className="bg-white border-slate-200 rounded-lg py-[11px] text-sm"
+                >
+                  {roles.map((r: Role) => <option key={r.roleMasterId} value={r.roleMasterId}>{r.roleName}</option>)}
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Gender</label>
-                <div className="relative flex items-center group">
-                    <UserCircle className="absolute left-3 w-4 h-4 text-gray-400" />
-                    <select 
-                        {...register("genderId")}
-                        className="w-full px-4 pl-10 py-[11px] bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all text-sm"
-                    >
-                        {genders.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                    </select>
-                </div>
+                <Select
+                  {...register("genderId")}
+                  icon={<UserCircle className="w-4 h-4 text-gray-400" />}
+                  className="bg-white border-slate-200 rounded-lg py-[11px] text-sm"
+                >
+                  {genders.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </Select>
               </div>
 
               <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 rounded-lg border border-slate-200">

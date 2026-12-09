@@ -21,6 +21,13 @@ export interface Permission {
   children: Permission[];
 }
 
+export interface ControllerPermission {
+  view: boolean;
+  add: boolean;
+  edit: boolean;
+  delete: boolean;
+}
+
 export const roleService = {
   list: async (companyId: number): Promise<ApiResponse<Role[]>> => {
     const response = await axiosInstance.get<ApiResponse<Role[]>>(`/RoleMaster?companyId=${companyId}`);
@@ -51,6 +58,11 @@ export const roleService = {
         roleId,
         permissions
     });
+    return response.data;
+  },
+
+  getMyPermissions: async (): Promise<ApiResponse<Record<string, ControllerPermission>>> => {
+    const response = await axiosInstance.get<ApiResponse<Record<string, ControllerPermission>>>("/RoleMasterSoftwareModules/my-permissions");
     return response.data;
   }
 };

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useCallback, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Trash2 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { useConfirmStore } from "@/store/useConfirmStore";
@@ -8,6 +9,11 @@ import { Button } from "./Button";
 
 export const ConfirmDialog = () => {
   const { isOpen, options, close } = useConfirmStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleConfirm = useCallback(() => {
     if (options?.onConfirm) options.onConfirm();
@@ -50,17 +56,17 @@ export const ConfirmDialog = () => {
     };
   }, [isOpen, handleCancel, handleConfirm]);
 
-  if (!isOpen || !options) return null;
+  if (!isOpen || !options || !mounted) return null;
 
   const isDanger = options.variant === "danger";
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 !mt-0 z-[200] flex items-center justify-center p-3 sm:p-4">
       <div 
-        className="absolute inset-0 bg-black/50 animate-in fade-in duration-300"
+        className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"
         onClick={handleCancel}
       />
-      <div className="relative w-full max-w-sm bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden animate-in zoom-in-95 slide-in-from-top-4 duration-300">
+      <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
         <div className="p-4 sm:p-6">
           <div className="flex flex-col items-center text-center gap-3 sm:gap-4">
             <div className={cn(
@@ -98,6 +104,7 @@ export const ConfirmDialog = () => {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

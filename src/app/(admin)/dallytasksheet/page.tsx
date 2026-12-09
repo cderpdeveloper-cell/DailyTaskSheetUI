@@ -37,15 +37,17 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Table } from "@/components/ui/Table";
 import { taskSheetService, WorkReport, SaveReportDTO } from "@/services/api/taskSheet.service";
-import { projectService } from "@/services/api/project.service";
+import { projectService, Project } from "@/services/api/project.service";
 import { statusService } from "@/services/api/status.service";
-import { moduleService } from "@/services/api/module.service";
+import { moduleService, Module } from "@/services/api/module.service";
 import { emailSettingsService } from "@/services/api/emailSettings.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useToastStore } from "@/store/useToastStore";
 import { useConfirmStore } from "@/store/useConfirmStore";
 import { usePagePermissions } from "@/hooks/usePagePermissions";
 import { Modal } from "@/components/ui/Modal";
+import { ProjectFormModal } from "@/components/modals/ProjectFormModal";
+import { ModuleFormModal } from "@/components/modals/ModuleFormModal";
 
 interface FormTimeLog {
   inTime: string;
@@ -71,13 +73,21 @@ const SearchableSelect = ({
   value,
   onChange,
   placeholder,
-  sortMode = "default"
+  sortMode = "default",
+  canAddNew = false,
+  addNewLabel = "Add New",
+  onAddNew,
+  onEditOption
 }: {
   options: { id: number; name: string }[];
   value: number;
   onChange: (val: number) => void;
   placeholder: string;
   sortMode?: "default" | "recentFirst" | "recentLast";
+  canAddNew?: boolean;
+  addNewLabel?: string;
+  onAddNew?: () => void;
+  onEditOption?: (id: number) => void;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -218,16 +228,48 @@ const SearchableSelect = ({
                   }}
                   onMouseEnter={() => setActiveIndex(i)}
                 >
-                  <div className="flex items-center justify-between">
-                    <span>{opt.name}</span>
-                    {recentSet.has(opt.id.toString()) && (
-                      <Zap className="w-2.5 h-2.5 text-orange-400 opacity-60" />
-                    )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate">{opt.name}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {recentSet.has(opt.id.toString()) && (
+                        <Zap className="w-2.5 h-2.5 text-orange-400 opacity-60" />
+                      )}
+                      {onEditOption && (
+                        <button
+                          type="button"
+                          title={`Edit ${opt.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsOpen(false);
+                            onEditOption(opt.id);
+                          }}
+                          className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition-colors"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))
             )}
           </div>
+          {canAddNew && onAddNew && (
+            <div className="p-1 border-t border-slate-100 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpen(false);
+                  onAddNew();
+                }}
+                className="w-full px-3 py-2 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{addNewLabel}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -243,6 +285,8 @@ export default function TaskSheetPage() {
   const companyId = user?.companyId || 0;
 
   const { canCreate, canEdit, canDelete } = usePagePermissions("dailytasksheet");
+  const { canCreate: canCreateProject, canEdit: canEditProject } = usePagePermissions("projectmaster");
+  const { canCreate: canCreateModule, canEdit: canEditModule } = usePagePermissions("modulemaster");
 
   const [reportDate, setReportDate] = useState<string>(getLocalDateString());
   const [works, setWorks] = useState<FormWorkEntry[]>([]);
@@ -254,6 +298,12 @@ export default function TaskSheetPage() {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activePreviewId, setActivePreviewId] = useState<number | null>(null);
+  const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [projectModalWorkIndex, setProjectModalWorkIndex] = useState<number | null>(null);
+  const [isModuleModalOpen, setIsModuleModalOpen] = useState(false);
+  const [editingModule, setEditingModule] = useState<Module | null>(null);
+  const [moduleModalWorkIndex, setModuleModalWorkIndex] = useState<number | null>(null);
   const [breakDuration, setBreakDuration] = useState<number>(user?.defaultBreakDuration || 30);
   const updateUser = useAuthStore((state) => state.updateUser);
   const isSavingRef = React.useRef(false);
@@ -348,6 +398,13 @@ export default function TaskSheetPage() {
   });
 
   const isEmailServiceActive = !!smtpSettings?.activeStatus;
+
+  const activeModuleContextProjectName = useMemo(() => {
+    if (moduleModalWorkIndex === null) return null;
+    const targetWork = works[moduleModalWorkIndex];
+    if (!targetWork?.projectId) return null;
+    return projects.find((p: Project) => p.projectId === targetWork.projectId)?.projectName || null;
+  }, [moduleModalWorkIndex, works, projects]);
 
   const activePreviewReport = useMemo(() => {
     if (!activePreviewId) return null;
@@ -569,9 +626,12 @@ export default function TaskSheetPage() {
   };
 
   const updateWork = (index: number, field: keyof FormWorkEntry, value: any) => {
-    const newWorks = [...works];
-    newWorks[index] = { ...newWorks[index], [field]: value };
-    setWorks(newWorks);
+    setWorks((prev) => {
+      if (index < 0 || index >= prev.length) return prev;
+      const newWorks = [...prev];
+      newWorks[index] = { ...newWorks[index], [field]: value };
+      return newWorks;
+    });
 
     if (field === 'projectId' && value) {
       const recentIdsJson = localStorage.getItem("recent_projects_tasksheet");
@@ -699,6 +759,8 @@ export default function TaskSheetPage() {
   // Keyboard Shortcuts
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isProjectModalOpen || isModuleModalOpen) return;
+
       // Escape closes preview modal first, then history drawer
       if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) {
         if (isPreviewOpen) {
@@ -871,7 +933,7 @@ export default function TaskSheetPage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [works, reportDate, editingReportId, isPreviewOpen, isHistoryModalOpen, projects, statuses, modules, saveMutation.isPending, updateMutation.isPending, totalHistoryPages, selectedHistoryIndex, paginatedReports, canEdit, canDelete, isEmailServiceActive]);
+  }, [works, reportDate, editingReportId, isPreviewOpen, isHistoryModalOpen, isProjectModalOpen, isModuleModalOpen, projects, statuses, modules, saveMutation.isPending, updateMutation.isPending, totalHistoryPages, selectedHistoryIndex, paginatedReports, canEdit, canDelete, isEmailServiceActive]);
 
   const columns = [
     {
@@ -1094,6 +1156,21 @@ export default function TaskSheetPage() {
                             onChange={(val) => updateWork(idx, 'projectId', val)}
                             placeholder="Select Project"
                             sortMode="recentLast"
+                            canAddNew={canCreateProject}
+                            addNewLabel="Add New Project"
+                            onAddNew={() => {
+                              setEditingProject(null);
+                              setProjectModalWorkIndex(idx);
+                              setIsProjectModalOpen(true);
+                            }}
+                            onEditOption={canEditProject ? (id) => {
+                              const selected = projects.find((p) => p.projectId === id);
+                              if (selected) {
+                                setEditingProject(selected);
+                                setProjectModalWorkIndex(idx);
+                                setIsProjectModalOpen(true);
+                              }
+                            } : undefined}
                           />
                         </div>
                         <div className="space-y-1">
@@ -1103,6 +1180,21 @@ export default function TaskSheetPage() {
                             value={work.moduleId}
                             onChange={(val) => updateWork(idx, 'moduleId', val)}
                             placeholder="Select Module"
+                            canAddNew={canCreateModule}
+                            addNewLabel="Add New Module"
+                            onAddNew={() => {
+                              setEditingModule(null);
+                              setModuleModalWorkIndex(idx);
+                              setIsModuleModalOpen(true);
+                            }}
+                            onEditOption={canEditModule ? (id) => {
+                              const selected = modules.find((m) => m.moduleId === id);
+                              if (selected) {
+                                setEditingModule(selected);
+                                setModuleModalWorkIndex(idx);
+                                setIsModuleModalOpen(true);
+                              }
+                            } : undefined}
                           />
                         </div>
                         <div className="space-y-1">
@@ -1546,6 +1638,41 @@ export default function TaskSheetPage() {
           />
         </div>
       </Modal>
+
+      {/* Inline Master Creation Modals */}
+      <ProjectFormModal
+        isOpen={isProjectModalOpen}
+        onClose={() => {
+          setIsProjectModalOpen(false);
+          setEditingProject(null);
+          setProjectModalWorkIndex(null);
+        }}
+        companyId={companyId}
+        editingProject={editingProject}
+        onSuccess={(savedProject) => {
+          if (!editingProject && projectModalWorkIndex !== null) {
+            updateWork(projectModalWorkIndex, "projectId", savedProject.projectId);
+          }
+        }}
+      />
+
+      <ModuleFormModal
+        isOpen={isModuleModalOpen}
+        onClose={() => {
+          setIsModuleModalOpen(false);
+          setEditingModule(null);
+          setModuleModalWorkIndex(null);
+        }}
+        companyId={companyId}
+        modules={modules}
+        editingModule={editingModule}
+        contextProjectName={activeModuleContextProjectName}
+        onSuccess={(savedModule) => {
+          if (!editingModule && moduleModalWorkIndex !== null) {
+            updateWork(moduleModalWorkIndex, "moduleId", savedModule.moduleId);
+          }
+        }}
+      />
     </div>
   );
 }

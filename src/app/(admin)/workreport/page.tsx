@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToastStore } from "@/store/useToastStore";
 import {
@@ -8,9 +9,10 @@ import {
    Users, Activity, Edit2, ArrowRight, X, Search, Briefcase, Zap, CheckCircle, ChevronUp, ChevronRight, ChevronLeft, Eye, GripVertical, Bot
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ClientFormModal } from "@/components/modals/ClientFormModal";
 import { workLogService, WorkLogCreateDTO, WorkLog, WorkReportSessionDTO } from "@/services/api/workLog.service";
 import { projectService } from "@/services/api/project.service";
-import { clientService } from "@/services/api/client.service";
+import { clientService, Client } from "@/services/api/client.service";
 import { statusService } from "@/services/api/status.service";
 import { emailSettingsService } from "@/services/api/emailSettings.service";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -20,10 +22,25 @@ import { getLocalDateString } from "@/utils/dateUtils";
 
 // --- Clean Search Select Component ---
 
-const SimpleSearchSelect = ({ label, options, value, onChange, placeholder, sortMode = "default", disabledOptions = [] }: any) => {
+const SimpleSearchSelect = ({
+   label,
+   options,
+   value,
+   onChange,
+   placeholder,
+   sortMode = "default",
+   disabledOptions = [],
+   disabled = false,
+   onAddNew,
+   addNewLabel = "+ Add New",
+   onEditOption,
+}: any) => {
    const [isOpen, setIsOpen] = useState(false);
    const [search, setSearch] = useState("");
+   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
    const containerRef = useRef<HTMLDivElement>(null);
+   const triggerRef = useRef<HTMLButtonElement>(null);
+   const menuRef = useRef<HTMLDivElement>(null);
    const selectedOption = options.find((o: any) => o.id === value);
 
    // Context-aware sorting logic
@@ -56,49 +73,140 @@ const SimpleSearchSelect = ({ label, options, value, onChange, placeholder, sort
    }, [options, search, sortMode]);
 
    useEffect(() => {
-      const click = (e: MouseEvent) => { if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false); };
+      if (!isOpen) return;
+
+      const updatePosition = () => {
+         if (!triggerRef.current) return;
+         const rect = triggerRef.current.getBoundingClientRect();
+         const spaceBelow = window.innerHeight - rect.bottom;
+         const estimatedHeight = 290;
+         const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+
+         setMenuStyle({
+            position: "fixed",
+            left: rect.left,
+            width: rect.width,
+            zIndex: 2000,
+            ...(openUpward
+               ? { bottom: window.innerHeight - rect.top + 4 }
+               : { top: rect.bottom + 4 }),
+         });
+      };
+
+      updatePosition();
+
+      const click = (e: MouseEvent) => {
+         const target = e.target as Node;
+         if (
+            containerRef.current &&
+            !containerRef.current.contains(target) &&
+            (!menuRef.current || !menuRef.current.contains(target))
+         ) {
+            setIsOpen(false);
+         }
+      };
+
+      const handleScrollOrResize = (e: Event) => {
+         if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+            return;
+         }
+         updatePosition();
+      };
+
       document.addEventListener("mousedown", click);
-      return () => document.removeEventListener("mousedown", click);
-   }, []);
+      window.addEventListener("scroll", handleScrollOrResize, true);
+      window.addEventListener("resize", updatePosition);
+      return () => {
+         document.removeEventListener("mousedown", click);
+         window.removeEventListener("scroll", handleScrollOrResize, true);
+         window.removeEventListener("resize", updatePosition);
+      };
+   }, [isOpen]);
 
    return (
-      <div className="flex-1 min-w-[200px]" ref={containerRef}>
-         <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block mb-1.5 ml-1">{label}</label>
+      <div className="flex-1 w-full" ref={containerRef}>
+         {label && <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block mb-1.5 ml-1">{label}</label>}
          <div className="relative">
             <button
-               type="button" onClick={() => setIsOpen(!isOpen)}
-               className={`w-full h-11 px-4 bg-white border ${isOpen ? 'border-blue-500 ring-2 ring-blue-50' : 'border-slate-200'} rounded-lg flex items-center justify-between text-sm transition-all`}
+               ref={triggerRef}
+               type="button"
+               disabled={disabled}
+               onClick={() => { if (!disabled) setIsOpen(!isOpen); }}
+               className={`w-full h-11 px-4 border ${isOpen ? 'border-blue-500 ring-2 ring-blue-50' : 'border-slate-200'} ${disabled ? 'bg-slate-50 cursor-not-allowed opacity-80' : 'bg-white'} rounded-lg flex items-center justify-between text-sm transition-all`}
             >
-               <span className={!selectedOption ? 'text-slate-400' : 'text-slate-700 font-medium'}>{selectedOption ? selectedOption.name : placeholder}</span>
-               <ChevronDown className="w-4 h-4 text-slate-400" />
+               <span className={`truncate ${!selectedOption ? 'text-slate-400' : 'text-slate-700 font-medium'}`}>{selectedOption ? selectedOption.name : placeholder}</span>
+               <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
             </button>
 
-            {isOpen && (
-               <div className="absolute z-[1000] w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {isOpen && !disabled && typeof document !== "undefined" && createPortal(
+               <div
+                  ref={menuRef}
+                  style={menuStyle}
+                  className="bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+               >
                   <div className="p-2 border-b border-slate-100 bg-slate-50">
                      <input autoFocus placeholder="Search..." className="w-full h-8 px-3 text-xs bg-white rounded border border-slate-200 focus:outline-none" value={search} onChange={(e) => setSearch(e.target.value)} />
                   </div>
                   <div className="max-h-60 overflow-y-auto">
-                     {sortedOptions.map((opt: any) => {
+                     {sortedOptions.length === 0 ? (
+                        <div className="px-4 py-3 text-xs text-slate-400 text-center">No matching options</div>
+                     ) : sortedOptions.map((opt: any) => {
                         const isDisabled = disabledOptions.includes(opt.id) && opt.id !== value;
                         return (
-                           <button
-                              key={opt.id} type="button"
-                              disabled={isDisabled}
-                              onClick={() => { if (!isDisabled) { onChange(opt.id); setIsOpen(false); setSearch(""); } }}
-                              className={`w-full text-left px-4 py-2.5 text-xs transition-all ${value === opt.id ? 'bg-blue-50 text-blue-700 font-bold' : isDisabled ? 'opacity-30 cursor-not-allowed bg-slate-50' : 'text-slate-600 hover:bg-slate-50'}`}
+                           <div
+                              key={opt.id}
+                              className={`flex items-center justify-between transition-all ${value === opt.id ? 'bg-blue-50 text-blue-700 font-bold' : isDisabled ? 'opacity-30 bg-slate-50' : 'text-slate-600 hover:bg-slate-50'}`}
                            >
-                              <div className="flex items-center justify-between">
+                              <button
+                                 type="button"
+                                 disabled={isDisabled}
+                                 onClick={() => { if (!isDisabled) { onChange(opt.id); setIsOpen(false); setSearch(""); } }}
+                                 className={`flex-1 text-left px-4 py-2.5 text-xs truncate ${isDisabled ? 'cursor-not-allowed' : ''}`}
+                              >
                                  <span className={isDisabled ? 'line-through' : ''}>{opt.name}</span>
+                              </button>
+                              <div className="flex items-center gap-1 pr-2 shrink-0">
                                  {isDisabled && (
-                                    <span className="text-[9px] font-bold text-slate-400 uppercase italic">Selected</span>
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase italic pr-1">Selected</span>
+                                 )}
+                                 {onEditOption && (
+                                    <button
+                                       type="button"
+                                       title={`Edit ${opt.name}`}
+                                       onClick={(e) => {
+                                          e.stopPropagation();
+                                          setIsOpen(false);
+                                          setSearch("");
+                                          onEditOption(opt.id);
+                                       }}
+                                       className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition-colors"
+                                    >
+                                       <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
                                  )}
                               </div>
-                           </button>
+                           </div>
                         );
                      })}
                   </div>
-               </div>
+                  {onAddNew && (
+                     <div className="border-t border-slate-100 bg-slate-50/80 p-1.5">
+                        <button
+                           type="button"
+                           onClick={() => {
+                              setIsOpen(false);
+                              setSearch("");
+                              onAddNew();
+                           }}
+                           className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                        >
+                           <Plus className="w-3.5 h-3.5" />
+                           {addNewLabel}
+                        </button>
+                     </div>
+                  )}
+               </div>,
+               document.body
             )}
          </div>
       </div>
@@ -141,10 +249,15 @@ export default function WorkReportPage() {
    const companyId = user?.companyId || 0;
 
    const { canCreate, canEdit, canDelete } = usePagePermissions("workreport");
+   const { canCreate: canCreateClient, canEdit: canEditClient } = usePagePermissions("clientmaster");
+   const isEntryReadOnly = !canCreate && !canEdit;
 
    const [selectedDate, setSelectedDate] = useState(getLocalDateString());
    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
    const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+   const [editingClient, setEditingClient] = useState<Client | null>(null);
+   const [clientModalLogIndex, setClientModalLogIndex] = useState<number | null>(null);
    const [logs, setLogs] = useState<WorkLogCreateDTO[]>([
       { clientId: 0, projectId: 0, workDate: selectedDate, inputTime: 0, mode: "AnyDesk", statusId: 0, otherEmployeeIds: "", isAiUsed: false, aiModel: "", tasks: [{ description: "", statusId: 0, isCompleted: false }] }
    ]);
@@ -844,6 +957,21 @@ export default function WorkReportPage() {
                                           placeholder="Select Client"
                                           sortMode="recentLast"
                                           disabledOptions={logs.map(l => l.clientId)}
+                                          disabled={isEntryReadOnly}
+                                          onAddNew={canCreateClient && !isEntryReadOnly ? () => {
+                                             setEditingClient(null);
+                                             setClientModalLogIndex(logIdx);
+                                             setIsClientModalOpen(true);
+                                          } : undefined}
+                                          addNewLabel="Add New Client"
+                                          onEditOption={canEditClient && !isEntryReadOnly ? (id: number) => {
+                                             const selected = clientsRaw.find((c: Client) => c.clientId === id);
+                                             if (selected) {
+                                                setEditingClient(selected);
+                                                setClientModalLogIndex(logIdx);
+                                                setIsClientModalOpen(true);
+                                             }
+                                          } : undefined}
                                        />
                                     </div>
                                     <div className="space-y-1">
@@ -853,6 +981,7 @@ export default function WorkReportPage() {
                                           value={log.projectId}
                                           onChange={(v: number) => updateClientDetail(logIdx, 'projectId', v)}
                                           placeholder="Select Project"
+                                          disabled={isEntryReadOnly}
                                        />
                                     </div>
                                  </div>
@@ -862,15 +991,13 @@ export default function WorkReportPage() {
                                     {/* Main Status Card */}
                                     <div className="p-3 bg-slate-50/50 border border-slate-200 rounded-xl space-y-1.5">
                                        <label className="text-[11px] font-bold text-slate-500 uppercase tracking-tight">Main Status</label>
-                                       <div className="bg-white border border-slate-200 rounded-lg px-2 py-1.5">
-                                          <select
-                                             value={log.statusId}
-                                             onChange={(e) => updateClientDetail(logIdx, 'statusId', parseInt(e.target.value))}
-                                             className="w-full bg-transparent border-none text-sm font-bold text-slate-700 focus:ring-0 outline-none cursor-pointer"
-                                          >
-                                             {statusOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                                          </select>
-                                       </div>
+                                       <SimpleSearchSelect
+                                          options={statusOptions}
+                                          value={log.statusId}
+                                          onChange={(v: number) => updateClientDetail(logIdx, 'statusId', v)}
+                                          placeholder="Select Status"
+                                          disabled={isEntryReadOnly}
+                                       />
                                     </div>
 
                                     {/* Session Mode Card */}
@@ -983,14 +1110,14 @@ export default function WorkReportPage() {
 
                                           <div className="flex items-center gap-3">
                                              <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap uppercase tracking-tighter">Audit Point {tIdx + 1}</span>
-                                             <div className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 flex items-center">
-                                                <select
+                                             <div className="flex-1">
+                                                <SimpleSearchSelect
+                                                   options={statusOptions}
                                                    value={task.statusId}
-                                                   onChange={(e) => updateActivityParam(logIdx, tIdx, 'statusId', parseInt(e.target.value))}
-                                                   className="w-full bg-transparent border-none text-sm font-bold text-slate-700 focus:ring-0 outline-none cursor-pointer"
-                                                >
-                                                   {statusOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                                                </select>
+                                                   onChange={(v: number) => updateActivityParam(logIdx, tIdx, 'statusId', v)}
+                                                   placeholder="Select Status"
+                                                   disabled={isEntryReadOnly}
+                                                />
                                              </div>
                                           </div>
                                        </div>
@@ -1336,6 +1463,22 @@ export default function WorkReportPage() {
                />
             </div>
          </Modal>
+
+         <ClientFormModal
+            isOpen={isClientModalOpen}
+            onClose={() => {
+               setIsClientModalOpen(false);
+               setEditingClient(null);
+               setClientModalLogIndex(null);
+            }}
+            companyId={companyId}
+            editingClient={editingClient}
+            onSuccess={(savedClient) => {
+               if (!editingClient && clientModalLogIndex !== null && savedClient?.clientId) {
+                  updateClientDetail(clientModalLogIndex, 'clientId', savedClient.clientId);
+               }
+            }}
+         />
       </div >
    );
 }

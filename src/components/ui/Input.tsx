@@ -20,7 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label className={cn("text-[11px] font-bold text-slate-400 uppercase tracking-[0.1em] ml-1 mb-1.5 block")}>
             {label}
-            {props.required && <span className="text-rose-500 ml-1.5 font-black text-[14px] leading-none">*</span>}
+            {props.required && <span className="text-rose-500 ml-1 font-bold">*</span>}
           </label>
         )}
         <div className="relative flex items-center group/input">

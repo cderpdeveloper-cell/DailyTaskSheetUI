@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
 import { roleService, Role, Permission } from "@/services/api/role.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/utils/cn";
@@ -69,6 +70,8 @@ export default function AccessControlPage() {
     onSuccess: () => {
       toast.success("Permissions updated successfully.");
       queryClient.invalidateQueries({ queryKey: ["permissions", selectedRoleId] });
+      queryClient.invalidateQueries({ queryKey: ["my-permissions"] });
+      queryClient.invalidateQueries({ queryKey: ["menu"] });
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || "Failed to save permissions. Please try again.");
@@ -118,10 +121,10 @@ export default function AccessControlPage() {
       <div className="glass-card p-6 bg-white/50 backdrop-blur-sm border-primary/10">
         <div className="max-w-md">
           <label className="text-xs font-bold text-gray-400 uppercase tracking-widest block mb-2">Select User Role</label>
-          <select
+          <Select
             value={String(selectedRoleId)}
-            onChange={(e) => setSelectedRoleId(Number(e.target.value))}
-            className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 focus:border-primary/50 focus:ring-4 focus:ring-primary/5 outline-none transition-all font-semibold text-gray-700 bg-white"
+            onValueChange={(val) => setSelectedRoleId(Number(val))}
+            className="px-4 py-3 rounded-xl border-2 border-gray-100 font-semibold text-gray-700 bg-white"
           >
             <option value="0">Choose a Role to Configure...</option>
             {roles.map((role: any) => (
@@ -129,7 +132,7 @@ export default function AccessControlPage() {
                 {role.roleName || "Unnamed Role"}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

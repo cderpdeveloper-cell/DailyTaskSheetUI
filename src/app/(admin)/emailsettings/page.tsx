@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Table } from "@/components/ui/Table";
+import { Select } from "@/components/ui/Select";
 import { emailSettingsService, EmailRecipient, EmailSetting } from "@/services/api/emailSettings.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useConfirmStore } from "@/store/useConfirmStore";
@@ -249,6 +250,16 @@ export default function EmailSettingsPage() {
       {{/OtherLogs}}
     {{/Rows}}
   </tbody>
+  <tfoot>
+  <tr style="background:#f1f5f9; font-weight:bold;">
+    <td colspan="4" style="border:1.5px solid #333; padding:12px; text-align:center;">
+      Total (Hours)
+    </td>
+    <td style="border:1.5px solid #333; padding:12px; text-align:center;">
+      {{TotalTime}}
+    </td>
+  </tr>
+</tfoot>
 </table>
   `.trim();
 
@@ -301,6 +312,11 @@ export default function EmailSettingsPage() {
       </tr>
       {{/OtherLogs}}
     {{/Rows}}
+    
+    <tr>
+      <td colspan="4" style="border: 1.5px solid #333; padding: 12px; text-align: right; font-weight: bold;">Total Working Hours</td>
+      <td style="border: 1.5px solid #333; padding: 12px; text-align: center; font-weight: bold;">{{TotalWorkingHours}}</td>
+    </tr>
   </tbody>
 </table>
 `.trim();
@@ -343,6 +359,7 @@ export default function EmailSettingsPage() {
     { label: 'Client', placeholder: '{{ClientName}}' },
     { label: 'Project', placeholder: '{{ProjectName}}' },
     { label: 'Input Time', placeholder: '{{Time}}' },
+    { label: 'Total (Hours)', placeholder: '{{TotalTime}}' },
     { label: 'Session Mode', placeholder: '{{Mode}}' },
     { label: 'Team Members', placeholder: '{{Team}}' },
     { label: 'AI Used', placeholder: '{{IsAiUsed}}' },
@@ -719,6 +736,7 @@ export default function EmailSettingsPage() {
                           .replace(/{{ClientName}}/g, "Client Name")
                           .replace(/{{ProjectName}}/g, "Project Name")
                           .replace(/{{Time}}/g, "2.5")
+                          .replace(/{{TotalTime}}|{{TotalWorkingHours}}|{{TotalHours}}/g, "0.47")
                           .replace(/{{StatusName}}/g, "Running")
                           .replace(/{{Description}}/g, "• Task detail here...")
                           .replace(/{{DescriptionStatus}}/g, "• Task detail here... - Running")
@@ -744,17 +762,35 @@ export default function EmailSettingsPage() {
         </div>
       )}
 
-      <Modal isOpen={isRecipientModalOpen} onClose={() => setIsRecipientModalOpen(false)} title="Add Email Target" size="md">
-        <form onSubmit={recipientForm.handleSubmit((data) => recipientMutation.mutate(data))} className="space-y-4">
+      <Modal
+        isOpen={isRecipientModalOpen}
+        onClose={() => setIsRecipientModalOpen(false)}
+        title="Add Email Target"
+        size="md"
+        footer={(
+          <>
+            <Button variant="outline" type="button" onClick={() => setIsRecipientModalOpen(false)} disabled={recipientMutation.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" form="recipient-form" isLoading={recipientMutation.isPending}>
+              Onboard
+            </Button>
+          </>
+        )}
+      >
+        <form id="recipient-form" onSubmit={recipientForm.handleSubmit((data) => recipientMutation.mutate(data))} className="space-y-4">
           <Input {...recipientForm.register("email")} label="Recipient Address" icon={<Mail className="w-4 h-4" />} error={recipientForm.formState.errors.email?.message} />
           <Input {...recipientForm.register("name")} label="Alias" icon={<UserIcon className="w-4 h-4" />} error={recipientForm.formState.errors.name?.message} />
           <div className="space-y-1">
             <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1 leading-8 italic">DELIVERY PRIORITY</label>
-            <select {...recipientForm.register("recipientType")} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm font-bold transition-all text-gray-600">
+            <Select
+              {...recipientForm.register("recipientType")}
+              className="px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm font-bold text-gray-600"
+            >
               <option value="To">Normal (To)</option>
               <option value="CC">Carbon Copy (CC)</option>
               <option value="BCC">Blind Copy (BCC)</option>
-            </select>
+            </Select>
           </div>
           <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
             <div className="flex items-center gap-3">
@@ -765,10 +801,6 @@ export default function EmailSettingsPage() {
               checked={recipientForm.watch("activeStatus")}
               onChange={(checked: boolean) => recipientForm.setValue("activeStatus", checked)}
             />
-          </div>
-          <div className="pt-6 flex justify-end gap-3">
-            <Button variant="outline" type="button" onClick={() => setIsRecipientModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={recipientMutation.isPending} className="px-8 flex-1">Onboard</Button>
           </div>
         </form>
       </Modal>

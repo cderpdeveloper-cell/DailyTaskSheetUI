@@ -2,9 +2,6 @@
 
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import {
   Plus,
   Search,
@@ -12,12 +9,9 @@ import {
   Trash2,
   Layers,
   FolderTree,
-  Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
-import { Modal } from "@/components/ui/Modal";
+import { ModuleFormModal } from "@/components/modals/ModuleFormModal";
 import { moduleService, Module } from "@/services/api/module.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePagePermissions } from "@/hooks/usePagePermissions";
@@ -30,13 +24,6 @@ const getErrorMessage = (err: any) => {
     }
     return err.response?.data?.message || err.message || "An unexpected error occurred. Please try again.";
 };
-
-const moduleSchema = z.object({
-  moduleName: z.string().min(2, "Module name is required."),
-  parentModuleId: z.string().optional().or(z.literal("")),
-});
-
-type ModuleFormValues = z.infer<typeof moduleSchema>;
 
 export default function ModuleMasterPage() {
   const queryClient = useQueryClient();
@@ -56,32 +43,6 @@ export default function ModuleMasterPage() {
     select: (res) => res.data || [],
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ModuleFormValues>({
-    resolver: zodResolver(moduleSchema),
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: ModuleFormValues) =>
-      editingModule
-        ? moduleService.update({ ...editingModule, ...data, parentModuleId: data.parentModuleId ? Number(data.parentModuleId) : null })
-        : moduleService.save({ ...data, companyId, parentModuleId: data.parentModuleId ? Number(data.parentModuleId) : null }),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["modules", companyId] });
-      setIsModalOpen(false);
-      reset();
-      setEditingModule(null);
-      toast.success(res.message || (editingModule ? "Module updated successfully." : "Module created successfully."));
-    },
-    onError: (err: any) => {
-        toast.error(getErrorMessage(err));
-    }
-  });
-
   const deleteMutation = useMutation({
     mutationFn: (id: number) => moduleService.delete(id),
     onSuccess: (res) => {
@@ -95,19 +56,11 @@ export default function ModuleMasterPage() {
 
   const handleEdit = (mod: Module) => {
     setEditingModule(mod);
-    reset({
-      moduleName: mod.moduleName,
-      parentModuleId: mod.parentModuleId?.toString() || ""
-    });
     setIsModalOpen(true);
   };
 
   const handleOpenAdd = () => {
     setEditingModule(null);
-    reset({
-      moduleName: "",
-      parentModuleId: ""
-    });
     setIsModalOpen(true);
   };
 
@@ -194,49 +147,16 @@ export default function ModuleMasterPage() {
         </div>
       )}
 
-      <Modal
+      <ModuleFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingModule ? "Update Module" : "Define New Module"}
-        size="lg"
-        footer={(
-          <>
-            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="module-form" isLoading={mutation.isPending}>
-              {editingModule ? "Update Module" : "Define Module"}
-            </Button>
-          </>
-        )}
-      >
-        <form 
-          id="module-form"
-          onSubmit={handleSubmit((data) => mutation.mutate(data))} 
-          className="space-y-6"
-        >
-          <Input
-            {...register("moduleName")}
-            label="Module Name"
-            placeholder="e.g., Auth, Payments, Inventory"
-            error={errors.moduleName?.message}
-            icon={<Layers className="w-4 h-4" />}
-            required
-            autoFocus
-          />
-
-          <Select
-            {...register("parentModuleId")}
-            label="Parent Module (Optional)"
-            error={errors.parentModuleId?.message}
-          >
-            <option value="">None (Root Module)</option>
-            {modules.filter(m => m.moduleId !== editingModule?.moduleId).map(m => (
-              <option key={m.moduleId} value={m.moduleId.toString()}>{m.moduleName}</option>
-            ))}
-          </Select>
-        </form>
-      </Modal>
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingModule(null);
+        }}
+        companyId={companyId}
+        modules={modules}
+        editingModule={editingModule}
+      />
     </div>
   );
 }
