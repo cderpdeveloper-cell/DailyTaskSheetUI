@@ -113,19 +113,6 @@ export default function LoginPage() {
               <LogIn className="w-4 h-4 ml-3" />
             </Button>
           </div>
-
-          <div className="text-center pt-2">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-loose">
-              Don't have an account?{" "}
-              <button
-                type="button"
-                onClick={() => router.push('/signup')}
-                className="text-blue-600 hover:text-blue-700 transition-colors flex items-center justify-center gap-1 mx-auto mt-1"
-              >
-                Create Account <ArrowRight className="w-3 h-3" />
-              </button>
-            </p>
-          </div>
         </form>
 
         <p className="text-center text-[10px] font-bold text-slate-300 uppercase tracking-[0.2em]">
