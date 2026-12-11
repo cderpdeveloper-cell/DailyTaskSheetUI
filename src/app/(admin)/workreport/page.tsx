@@ -299,27 +299,19 @@ export default function WorkReportPage() {
    }, [history, selectedDate]);
 
 
+   const defaultProjectId = useMemo(() => {
+      if (projectOptions.length === 0) return 0;
+      const match =
+         projectOptions.find(p => p.name.trim().toLowerCase() === "campusdean support") ||
+         projectOptions.find(p => p.name.toLowerCase().includes("campusdean support"));
+      return match ? match.id : (projectOptions[0]?.id || 0);
+   }, [projectOptions]);
+
    useEffect(() => {
-      if (projectOptions.length > 0 && logs.some(l => l.projectId === 0)) {
-         const roleName = user?.roleName?.toLowerCase() || "";
-         let defaultProjectId = 0;
-
-         if (roleName.includes("support")) {
-            const supportProj = projectOptions.find(p => p.name.toLowerCase().includes("support") || p.name.toLowerCase().includes("maintenance"));
-            if (supportProj) defaultProjectId = supportProj.id;
-         } else if (roleName.includes("developer")) {
-            const devProj = projectOptions.find(p => p.name.toLowerCase().includes("internal development") || p.name.toLowerCase().includes("product"));
-            if (devProj) defaultProjectId = devProj.id;
-         } else if (roleName.includes("marketing") || roleName.includes("sales")) {
-            const salesProj = projectOptions.find(p => p.name.toLowerCase().includes("marketing") || p.name.toLowerCase().includes("sales"));
-            if (salesProj) defaultProjectId = salesProj.id;
-         }
-
-         if (defaultProjectId > 0) {
-            setLogs(prev => prev.map(l => l.projectId === 0 ? { ...l, projectId: defaultProjectId } : l));
-         }
+      if (defaultProjectId > 0 && logs.some(l => l.projectId === 0)) {
+         setLogs(prev => prev.map(l => l.projectId === 0 ? { ...l, projectId: defaultProjectId } : l));
       }
-   }, [projectOptions, user?.roleName]);
+   }, [defaultProjectId, logs]);
 
    // Update initial logs with default status when statuses become available
    useEffect(() => {
@@ -430,23 +422,6 @@ export default function WorkReportPage() {
 
    // --- Handlers ---
    const addClientSession = () => {
-      const newIdx = logs.length;
-
-      // ⚡ ROLE-BASED DEFAULT SELECTION
-      let defaultProjectId = 0;
-      const roleName = user?.roleName?.toLowerCase() || "";
-
-      if (roleName.includes("support")) {
-         const supportProj = projectOptions.find(p => p.name.toLowerCase().includes("support") || p.name.toLowerCase().includes("maintenance"));
-         if (supportProj) defaultProjectId = supportProj.id;
-      } else if (roleName.includes("developer")) {
-         const devProj = projectOptions.find(p => p.name.toLowerCase().includes("internal development") || p.name.toLowerCase().includes("product"));
-         if (devProj) defaultProjectId = devProj.id;
-      } else if (roleName.includes("marketing") || roleName.includes("sales")) {
-         const salesProj = projectOptions.find(p => p.name.toLowerCase().includes("marketing") || p.name.toLowerCase().includes("sales"));
-         if (salesProj) defaultProjectId = salesProj.id;
-      }
-
       setLogs([{ clientId: 0, projectId: defaultProjectId, workDate: selectedDate, inputTime: 0, mode: "AnyDesk", statusId: defaultStatusId, otherEmployeeIds: "", isAiUsed: false, aiModel: "", tasks: [{ description: "", statusId: defaultStatusId, isCompleted: false }] }, ...logs]);
       setExpandedIndex(0);
    };
@@ -621,7 +596,7 @@ export default function WorkReportPage() {
          } else {
             // If no data for this date, but we are showing data from another date, reset to blank
             if (logs.length > 0 && logs[0].workDate !== selectedDate) {
-               setLogs([{ clientId: 0, projectId: 0, workDate: selectedDate, inputTime: 0, mode: "AnyDesk", statusId: defaultStatusId, otherEmployeeIds: "", isAiUsed: false, aiModel: "", tasks: [{ description: "", statusId: defaultStatusId, isCompleted: false }] }]);
+               setLogs([{ clientId: 0, projectId: defaultProjectId, workDate: selectedDate, inputTime: 0, mode: "AnyDesk", statusId: defaultStatusId, otherEmployeeIds: "", isAiUsed: false, aiModel: "", tasks: [{ description: "", statusId: defaultStatusId, isCompleted: false }] }]);
                setExpandedIndex(0);
             }
          }

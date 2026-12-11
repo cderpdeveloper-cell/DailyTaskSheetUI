@@ -356,28 +356,20 @@ export default function TaskSheetPage() {
     select: (res) => res.data || [],
   });
 
-  //  ROLE-BASED PROJECT AUTO-FILL
+  const defaultProjectId = useMemo(() => {
+    if (projects.length === 0) return 0;
+    const match =
+      projects.find((p: any) => p.projectName?.trim().toLowerCase() === "campusdean development") ||
+      projects.find((p: any) => p.projectName?.toLowerCase().includes("campusdean development"));
+    return match ? match.projectId : (projects[0]?.projectId || 0);
+  }, [projects]);
+
+  // Default Project Scope to Campusdean Development on Daily Task Sheet
   React.useEffect(() => {
-    if (projects.length > 0 && works.some(w => w.projectId === 0)) {
-      const roleName = user?.roleName?.toLowerCase() || "";
-      let defaultProjectId = 0;
-
-      if (roleName.includes("support")) {
-        const supportProj = projects.find((p: any) => p.projectName.toLowerCase().includes("support") || p.projectName.toLowerCase().includes("maintenance"));
-        if (supportProj) defaultProjectId = supportProj.projectId;
-      } else if (roleName.includes("developer")) {
-        const devProj = projects.find((p: any) => p.projectName.toLowerCase().includes("internal development") || p.projectName.toLowerCase().includes("product"));
-        if (devProj) defaultProjectId = devProj.projectId;
-      } else if (roleName.includes("marketing") || roleName.includes("sales")) {
-        const salesProj = projects.find((p: any) => p.projectName.toLowerCase().includes("marketing") || p.projectName.toLowerCase().includes("sales"));
-        if (salesProj) defaultProjectId = salesProj.projectId;
-      }
-
-      if (defaultProjectId > 0) {
-        setWorks(prev => prev.map(w => w.projectId === 0 ? { ...w, projectId: defaultProjectId } : w));
-      }
+    if (defaultProjectId > 0 && works.some(w => w.projectId === 0)) {
+      setWorks(prev => prev.map(w => w.projectId === 0 ? { ...w, projectId: defaultProjectId } : w));
     }
-  }, [projects, user?.roleName]);
+  }, [defaultProjectId, works]);
 
   const { data: reports = [], isLoading: isReportsLoading } = useQuery({
     queryKey: ["taskReports", employeeId],
@@ -585,25 +577,10 @@ export default function TaskSheetPage() {
 
   // Dynamic Form Handlers
   const addWork = () => {
-    const newIdx = works.length;
-    const roleName = user?.roleName?.toLowerCase() || "";
-    let defaultProjectId = 0;
-
-    if (roleName.includes("support")) {
-      const supportProj = projects.find((p: any) => p.projectName.toLowerCase().includes("support") || p.projectName.toLowerCase().includes("maintenance"));
-      if (supportProj) defaultProjectId = supportProj.projectId;
-    } else if (roleName.includes("developer")) {
-      const devProj = projects.find((p: any) => p.projectName.toLowerCase().includes("internal development") || p.projectName.toLowerCase().includes("product"));
-      if (devProj) defaultProjectId = devProj.projectId;
-    } else if (roleName.includes("marketing") || roleName.includes("sales")) {
-      const salesProj = projects.find((p: any) => p.projectName.toLowerCase().includes("marketing") || p.projectName.toLowerCase().includes("sales"));
-      if (salesProj) defaultProjectId = salesProj.projectId;
-    }
-
     setWorks([{
       srNo: works.length + 1,
       title: "",
-      projectId: defaultProjectId || (projects[0]?.projectId || 0),
+      projectId: defaultProjectId,
       statusId: statuses[0]?.statusId || 0,
       moduleId: modules[0]?.moduleId || 0,
       description: "",
