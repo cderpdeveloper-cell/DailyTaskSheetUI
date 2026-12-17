@@ -250,16 +250,6 @@ export default function EmailSettingsPage() {
       {{/OtherLogs}}
     {{/Rows}}
   </tbody>
-  <tfoot>
-  <tr style="background:#f1f5f9; font-weight:bold;">
-    <td colspan="4" style="border:1.5px solid #333; padding:12px; text-align:center;">
-      Total (Hours)
-    </td>
-    <td style="border:1.5px solid #333; padding:12px; text-align:center;">
-      {{TotalTime}}
-    </td>
-  </tr>
-</tfoot>
 </table>
   `.trim();
 
@@ -312,11 +302,6 @@ export default function EmailSettingsPage() {
       </tr>
       {{/OtherLogs}}
     {{/Rows}}
-    
-    <tr>
-      <td colspan="4" style="border: 1.5px solid #333; padding: 12px; text-align: right; font-weight: bold;">Total Working Hours</td>
-      <td style="border: 1.5px solid #333; padding: 12px; text-align: center; font-weight: bold;">{{TotalWorkingHours}}</td>
-    </tr>
   </tbody>
 </table>
 `.trim();
